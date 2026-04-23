@@ -1,5 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <jni.h>
+#include "MatchingEngine.h"
+
 
 typedef enum {
     BUY = 0,
@@ -23,6 +26,9 @@ typedef struct {
     OrderNode* bids_head; // points to the highest bid
     OrderNode* asks_head; // points to the lowest ask
 }OrderBook;
+
+OrderBook* global_book = NULL;
+
 
 OrderBook* create_order_book() {
     OrderBook* book = (OrderBook*)malloc(sizeof(OrderBook));
@@ -140,23 +146,19 @@ void print_book(OrderBook* book) {
     printf("===========================\n\n");
 }
 
-int main() {
-    OrderBook* book = create_order_book();
+JNIEXPORT void JNICALL Java_MatchingEngine_initEngine(JNIEnv *env, jobject obj) {
+    if (global_book == NULL) {
+        global_book = create_order_book();
+        printf("[C ENGINE] Order Book initialized in memory.\n");
+    }
+}
 
-    insert_order(book, create_order_node(1, 15060, 10, SELL));
-    insert_order(book, create_order_node(2, 15065, 20, SELL));
-    insert_order(book, create_order_node(3, 15070, 15, SELL));
+JNIEXPORT void JNICALL Java_MatchingEngine_sendOrder(JNIEnv *env, jobject obj, jlong id, jlong price, jint qty, jint side) {
+    OrderNode* new_node = create_order_node((uint64_t)id, (uint64_t)price, (uint32_t)qty, (OrderSide)side);
+    insert_order(global_book, new_node);
+    printf("[C ENGINE] Inserted Order ID %ld into memory.\n", id);
+}
 
-    printf("Market opens. Sellers are resting on the book:");
-    print_book(book);
-
-    printf("\nAggressive Buyer ID 4 enters looking for 25 shares at 15065 cents...\n");
-    insert_order(book, create_order_node(4, 15065, 25, BUY));
-
-    match_orders(book);
-
-    printf("\nAftermath of the trade:");
-    print_book(book);
-
-    return 0;
+JNIEXPORT void JNICALL Java_MatchingEngine_matchOrders(JNIEnv *env, jobject obj) {
+    match_orders(global_book);
 }
