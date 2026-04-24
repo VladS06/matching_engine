@@ -108,7 +108,7 @@ void match_orders(OrderBook* book) {
 
         uint64_t trade_price = top_ask->order.price;
 
-        printf(">>> [EXECUTION] Trade matched: %u shares @ %lu cents (Buyer ID: %lu, Seller ID: %lu)\n",
+        printf(">>> [EXECUTION] Trade matched: %u shares @ %llu cents (Buyer ID: %llu, Seller ID: %llu)\n",
                 trade_qty, trade_price, top_bid->order.order_id, top_ask->order.order_id);
         top_bid->order.quantity -= trade_qty;
         top_ask->order.quantity -= trade_qty;
@@ -134,31 +134,34 @@ void print_book(OrderBook* book) {
     printf("--- ASKS (Sellers) ---\n");
     OrderNode* current = book->asks_head;
     while (current != NULL) {
-        printf("  [ID: %lu] Sell %u @ %lu cents\n", current->order.order_id, current->order.quantity, current->order.price);
+        printf("  [ID: %llu] Sell %u @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
         current = current->next;
     }
     printf("\n--- BIDS (Buyers) ---\n");
     current = book->bids_head;
     while (current != NULL) {
-        printf("  [ID: %lu] Buy %u @ %lu cents\n", current->order.order_id, current->order.quantity, current->order.price);
+        printf("  [ID: %llu] Buy %u @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
         current = current->next;
     }
     printf("===========================\n\n");
 }
 
-JNIEXPORT void JNICALL Java_MatchingEngine_initEngine(JNIEnv *env, jobject obj) {
+JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_initEngine(JNIEnv *env, jobject obj) {
     if (global_book == NULL) {
         global_book = create_order_book();
         printf("[C ENGINE] Order Book initialized in memory.\n");
+        fflush(stdout);
     }
 }
 
-JNIEXPORT void JNICALL Java_MatchingEngine_sendOrder(JNIEnv *env, jobject obj, jlong id, jlong price, jint qty, jint side) {
+JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_sendOrder(JNIEnv *env, jobject obj, jlong id, jlong price, jint qty, jint side) {
     OrderNode* new_node = create_order_node((uint64_t)id, (uint64_t)price, (uint32_t)qty, (OrderSide)side);
     insert_order(global_book, new_node);
     printf("[C ENGINE] Inserted Order ID %ld into memory.\n", id);
+    fflush(stdout);
 }
 
-JNIEXPORT void JNICALL Java_MatchingEngine_matchOrders(JNIEnv *env, jobject obj) {
+JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_matchOrders(JNIEnv *env, jobject obj) {
     match_orders(global_book);
+    fflush(stdout);
 }

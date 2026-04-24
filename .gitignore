@@ -12,3 +12,4 @@ core-c/cmake-build-release/
 api-java/build/
 api-java/.gradle/
 *.class
+
