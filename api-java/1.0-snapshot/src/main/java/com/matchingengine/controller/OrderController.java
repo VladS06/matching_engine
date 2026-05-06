@@ -32,4 +32,8 @@ public class OrderController {
 
         return "Order " + order.id + " submitted to the matching engine successfully.\n";
     }
+    @GetMapping("/book")
+    public String viewBook() {
+        return engine.getOrderBook();
+    }
 }

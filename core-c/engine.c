@@ -1,6 +1,9 @@
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <jni.h>
+#include <string.h>
+
 #include "MatchingEngine.h"
 
 
@@ -8,6 +11,7 @@ typedef enum {
     BUY = 0,
     SELL = 1
 }OrderSide;
+
 
 typedef struct {
     u_int64_t order_id;
@@ -26,6 +30,37 @@ typedef struct {
     OrderNode* bids_head; // points to the highest bid
     OrderNode* asks_head; // points to the lowest ask
 }OrderBook;
+
+typedef struct {
+    char* buffer;
+    size_t length;
+    size_t capacity;
+} StringBuilder;
+
+StringBuilder* sb_create() {
+    StringBuilder* sb = malloc(sizeof(StringBuilder));
+    sb->capacity = 256;
+    sb->length = 0;
+    sb->buffer = malloc(sb->capacity);
+    sb->buffer[0] = '\0';
+    return sb;
+}
+
+void sb_append(StringBuilder* sb, const char* str) {
+    size_t str_len = strlen(str);
+    if (sb->length + str_len + 1 > sb->capacity) {
+        sb->capacity *= 2;
+        sb->buffer = realloc(sb->buffer, sb->capacity);
+    }
+    memcpy(sb->buffer + sb->length, str, str_len);
+    sb->length += str_len;
+    sb->buffer[sb->length] = '\0';
+}
+
+void sb_free(StringBuilder* sb) {
+    free(sb->buffer);
+    free(sb);
+}
 
 OrderBook* global_book = NULL;
 
@@ -134,16 +169,32 @@ void print_book(OrderBook* book) {
     printf("--- ASKS (Sellers) ---\n");
     OrderNode* current = book->asks_head;
     while (current != NULL) {
-        printf("  [ID: %llu] Sell %u @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
+        printf("  [ID: %llu] Sell %" PRIu64 " @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
         current = current->next;
     }
     printf("\n--- BIDS (Buyers) ---\n");
     current = book->bids_head;
     while (current != NULL) {
-        printf("  [ID: %llu] Buy %u @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
+        printf("  [ID: %llu] Buy %" PRIu64 " @ %llu cents\n", current->order.order_id, current->order.quantity, current->order.price);
         current = current->next;
     }
     printf("===========================\n\n");
+}
+
+void serialize_list(StringBuilder* sb, OrderNode* head) {
+    OrderNode* current = head;
+    char temp[128];
+
+    while (current != NULL) {
+        snprintf(temp, sizeof(temp),
+                 "{\"id\": %" PRIu64 ", \"price\": %" PRIu64 ", \"qty\": %" PRIu64 "}",
+                 current->order.order_id, current->order.price, current->order.quantity);
+        sb_append(sb, temp);
+        current = current->next;
+        if (current != NULL) {
+            sb_append(sb, ",");
+        }
+    }
 }
 
 JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_initEngine(JNIEnv *env, jobject obj) {
@@ -164,4 +215,18 @@ JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_sendOrder
 JNIEXPORT void JNICALL Java_com_matchingengine_services_MatchingEngine_matchOrders(JNIEnv *env, jobject obj) {
     match_orders(global_book);
     fflush(stdout);
+}
+JNIEXPORT jstring JNICALL Java_com_matchingengine_services_MatchingEngine_getOrderBook(JNIEnv *env, jobject obj) {
+    if (global_book == NULL) {
+        return (*env)->NewStringUTF(env, "{\"bids\":[], \"asks\":[]}");
+    }
+    StringBuilder* sb = sb_create();
+    sb_append(sb, "{\"bids\":[");
+    serialize_list(sb, global_book->bids_head);
+    sb_append(sb, "],\"asks\":[");
+    serialize_list(sb, global_book->asks_head);
+    sb_append(sb, "]}");
+    jstring java_result = (*env)->NewStringUTF(env, sb->buffer);
+    sb_free(sb);
+    return java_result;
 }

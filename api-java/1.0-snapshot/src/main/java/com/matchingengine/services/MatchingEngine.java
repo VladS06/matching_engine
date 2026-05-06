@@ -10,6 +10,7 @@ public class MatchingEngine {
     public native void initEngine();
     public native void sendOrder(long id, long price, int quantity, int side);
     public native void matchOrders();
+    public native String getOrderBook();
     @PostConstruct
         public void startEngine() {
             System.out.println("[SPRING BOOT] Initializing C Matching Engine...");
