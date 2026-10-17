@@ -1,0 +1,10 @@
+# C / CLion
+*.o
+*.out
+*.dylib
+*.so
+*.dll
+cmake-build-debug/
+core-c/cmake-build-*/
+.idea/
+

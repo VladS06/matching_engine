@@ -1,15 +1,2 @@
-# C / CLion
-*.o
-*.out
-*.dylib
-*.so
-*.dll
-core-c/cmake-build-debug/
-core-c/cmake-build-release/
-.idea/
-
-# Java / IntelliJ / Gradle
-api-java/build/
-api-java/.gradle/
-*.class
-
+**/.idea/
+**/.DS_Store

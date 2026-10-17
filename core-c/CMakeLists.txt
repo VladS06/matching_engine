@@ -14,4 +14,5 @@ message(STATUS "Dynamically found Java Home: ${MAC_JAVA_HOME}")
 include_directories(${MAC_JAVA_HOME}/include)
 include_directories(${MAC_JAVA_HOME}/include/darwin)
 
-add_library(engine SHARED engine.c)
+add_library(engine SHARED engine.c
+        engine.c)

@@ -1,0 +1,1 @@
+/usr/bin/cc -O3 -DNDEBUG -arch arm64 -dynamiclib -Wl,-headerpad_max_install_names -o libengine.dylib -install_name @rpath/libengine.dylib CMakeFiles/engine.dir/engine.c.o
