@@ -219,6 +219,9 @@ void serialize_list(StringBuilder* sb, uint32_t head_index) {
 }
 
 size_t write_side_to_buffer(char* buffer, size_t capacity, uint32_t head_index) {
+    if (capacity < sizeof(uint32_t)) {
+        return 0;
+    }
     char* count_tape_head = buffer;
     uint32_t order_count = 0;
 
@@ -230,17 +233,17 @@ size_t write_side_to_buffer(char* buffer, size_t capacity, uint32_t head_index) 
         if (bytes_written + 20 > capacity) {
             break;
         }
-        *((uint64_t*)buffer) = pool[current_index].order.order_id;
+        memcpy(buffer, &pool[current_index].order.order_id, sizeof(uint64_t));
         buffer += 8;
-        *((uint64_t*)buffer) = pool[current_index].order.price;
+        memcpy(buffer, &pool[current_index].order.price, sizeof(uint64_t));
         buffer += 8;
-        *((uint32_t*)buffer) = pool[current_index].order.quantity;
+        memcpy(buffer, &pool[current_index].order.quantity, sizeof(uint32_t));
         buffer += 4;
         order_count++;
         bytes_written += 20;
         current_index = pool[current_index].next;
     }
-    *((uint32_t*)count_tape_head) = order_count;
+    memcpy(count_tape_head, &order_count, sizeof(uint32_t));
 
     return bytes_written;
 }
@@ -334,10 +337,16 @@ static int cmp_double(const void* a, const void* b) {
     return (va > vb) - (va < vb);
 }
 
-static inline void cancel_if_active(OrderBook* book, uint32_t idx) {
-    if (idx == UINT32_MAX || pool[idx].order.order_id == 0) {
+typedef struct {
+    uint32_t idx;
+    uint64_t order_id;
+} RingEntry;
+
+static inline void cancel_if_active(OrderBook* book, RingEntry entry) {
+    if (entry.idx == UINT32_MAX || pool[entry.idx].order.order_id != entry.order_id) {
         return;
     }
+    uint32_t idx = entry.idx;
     uint32_t p = pool[idx].prev;
     uint32_t n = pool[idx].next;
     if (p != UINT32_MAX) {
@@ -353,6 +362,7 @@ static inline void cancel_if_active(OrderBook* book, uint32_t idx) {
     free_node(idx);
 }
 
+
 int main(void) {
     init_arena();
     init_order_book(&global_book);
@@ -361,9 +371,9 @@ int main(void) {
     uint32_t timed_count = BENCH_TOTAL_ORDERS - BENCH_WARMUP_ORDERS;
     size_t num_samples = timed_count / LATENCY_BATCH;
     double* sample_ns = malloc(sizeof(double) * num_samples);
-    uint32_t active_ring[CANCEL_WINDOW];
+    RingEntry active_ring[CANCEL_WINDOW];
     for (uint32_t i = 0; i < CANCEL_WINDOW; i++) {
-        active_ring[i] = UINT32_MAX;
+        active_ring[i] = (RingEntry){.idx = UINT32_MAX, .order_id = 0};
     }
 
     if (!stream || !sample_ns) {
@@ -385,7 +395,7 @@ int main(void) {
         cancel_if_active(&global_book, active_ring[slot]);
         uint32_t idx = allocate_node();
         pool[idx].order = stream[i];
-        active_ring[slot] = idx;
+        active_ring[slot] = (RingEntry){.idx = idx, .order_id = stream[i].order_id};
         insert_order(&global_book, idx);
         match_orders(&global_book);
     }
@@ -401,7 +411,7 @@ int main(void) {
             cancel_if_active(&global_book, active_ring[slot]);
             uint32_t idx = allocate_node();
             pool[idx].order = stream[i];
-            active_ring[slot] = idx;
+            active_ring[slot] = (RingEntry){.idx = idx, .order_id = stream[i].order_id};
             insert_order(&global_book, idx);
             match_orders(&global_book);
         }
