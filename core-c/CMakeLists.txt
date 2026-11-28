@@ -8,6 +8,9 @@ execute_process(
         OUTPUT_VARIABLE MAC_JAVA_HOME
         OUTPUT_STRIP_TRAILING_WHITESPACE
 )
+add_executable(benchmark_run engine.c)
+target_compile_definitions(benchmark_run PRIVATE BENCHMARK)
+target_compile_options(benchmark_run PRIVATE -O3)
 
 message(STATUS "Dynamically found Java Home: ${MAC_JAVA_HOME}")
 
@@ -16,3 +19,4 @@ include_directories(${MAC_JAVA_HOME}/include/darwin)
 
 add_library(engine SHARED engine.c
         engine.c)
+
